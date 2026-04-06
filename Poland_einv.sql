@@ -74,7 +74,7 @@ select
     bill_hl.address2                                                                              bill_to_addr2,
     bill_hl.city                                                                                  bill_to_city,
     bill_hl.postal_code                                                                           bill_to_postcode,
-    nvl(flvv_bill_state.lookup_code, '17')                                                        bill_subentity_code,
+    flvv_bill_state.lookup_code			                                                          bill_subentity_code,
 	bill_zx.registration_number                                                                   bill_sst_registration_number,
 	
 	--------<cac:AccountingContact>-----------------
@@ -138,14 +138,20 @@ select
         WHERE
             flv.lookup_code = 'TAX_EXEM_REASON'
     )                                                                                             tax_exemption_reason,
-	 (
+	
+	(select TRX_CURRENCY_CODE
+	from zx_lines zl
+	where zl.tax_registration_id = bill_zx.REGISTRATION_ID
+		and rownum = 1) 																		  tax_currency_code,
+	 /*(
         SELECT
             flv.meaning
         FROM
             fixed_values_lookup flv
+            fixed_values_lookup flv
         WHERE
             flv.lookup_code = 'TaxSchemeName'
-    )                                                                                             tax_scheme_name_standard,
+    )                                                                                             tax_scheme_name_standard,*/
 	
 	
 	---- corrected invoice ----------
@@ -163,8 +169,8 @@ select
                 fixed_lv.lookup_code = 'CUTOFF_DATE'
         ) > nvl(rcta_prev.global_attribute_date5, rcta_prev.trx_date)          THEN
             'NA'
-        WHEN rcta_prev.global_attribute_category = 'JAxMYAdditionalInfo'            THEN
-            rcta_prev.global_attribute1
+        WHEN rcta_prev.global_attribute1 = 'PCD'            THEN
+            rcta_prev.global_attribute9
         ELSE
             NULL
     END                                                                                           orig_trx_clearance_id,
@@ -314,7 +320,7 @@ from ra_customer_trx_all rcta,
 	fun_all_business_units_v  fabuv,
 	fnd_lookup_values_vl      flvv_bill_state,
 	ra_cust_trx_types_all     rctta,
-	fnd_lookup_values_vl      flv_inv_type ,
+	fixed_values_lookup        flv_inv_type ,	     
 	ce_bank_accounts          cba ,
 	ce_bank_branches_v        cbb,
 	ra_customer_trx_all       rcta_prev,
@@ -324,12 +330,12 @@ from ra_customer_trx_all rcta,
         FROM
             fnd_lookup_values_vl flvi
         WHERE
-                flvi.lookup_type = 'AV_MY_EINV_FIXED_VAL'
+                flvi.lookup_type = 'AV_PL_EINV_FIXED_VAL'
             AND flvi.lookup_code = 'AR_THRESHOLD_DATE'
     )                         tbl_threshold_days
 	
 where 1 = 1
-	and rcta.trx_number in ('480108000231','480109000076')
+	and rcta.trx_number in ('480108000231','480109000076','480108000557')
 	 AND rcta.customer_trx_id = apsa.customer_trx_id
 	AND rcta.legal_entity_id = xep.legal_entity_id
 	AND xep.legal_entity_id = xr.source_id
@@ -354,8 +360,7 @@ where 1 = 1
     AND flvv_bill_state.enabled_flag (+) = 'Y'
 	AND rcta.cust_trx_type_seq_id = rctta.cust_trx_type_seq_id
 	AND decode(rctta.type, 'INV', 'Invoice', 'CM', 'Credit memo',
-               'DM', 'Debit memo', rctta.type) = flv_inv_type.lookup_code
-    AND flv_inv_type.lookup_type = 'AV_PL_INV_TYPE_CODE'
+               'DM', 'Debit memo', rctta.type) = flv_inv_type.lookup_code   
 	AND rcta.legal_entity_id = cba.account_owner_org_id (+)
      AND CASE
             WHEN rcta.invoice_currency_code NOT IN ( 'PLN', 'USD' ) THEN
